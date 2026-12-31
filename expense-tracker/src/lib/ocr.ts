@@ -1,4 +1,5 @@
 import { simd } from 'wasm-feature-detect';
+import { isNative } from './install';
 
 export type OcrProgress = (status: string, progress: number) => void;
 
@@ -32,7 +33,8 @@ export async function readText(image: Blob, onProgress?: OcrProgress): Promise<s
     workerPath: `${base}worker.min.js`,
     corePath: `${base}${core}`,
     langPath: base,
-    gzip: true,
+    // Android's packaging unzips eng.traineddata.gz inside the APK (and drops the .gz).
+    gzip: !isNative,
     workerBlobURL: false,
     logger: (m: { status: string; progress: number }) => onProgress?.(m.status, m.progress),
   });
