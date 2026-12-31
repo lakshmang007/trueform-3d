@@ -23,8 +23,9 @@ defaults:
     working-directory: expense-tracker
 
 jobs:
+  # Pinned: Playwright 1.56 can't install its browser on newer Ubuntu images.
   test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -41,7 +42,7 @@ jobs:
   android:
     name: Android APK
     needs: test
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       # Publishes the APK as the "expense-tracker-latest" release.
       contents: write
@@ -95,7 +96,7 @@ jobs:
     needs: test
     # Pages only deploys from the default branch, and needs Settings → Pages → Source: GitHub Actions.
     if: github.event_name != 'pull_request' && github.ref_name == github.event.repository.default_branch
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       pages: write
       id-token: write
