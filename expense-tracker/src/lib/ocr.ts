@@ -2,15 +2,19 @@ import { simd } from 'wasm-feature-detect';
 
 export type OcrProgress = (status: string, progress: number) => void;
 
-/** Shrinks a photo to at most 1800 px on its long side, in grey: enough for receipt text and much faster. */
+/**
+ * Sizes a photo to about 1800 px on its long side, in grey: big photos shrink (much faster), and
+ * small ones grow, since the reader misreads small print (0 as 6, say).
+ */
 async function prepare(image: Blob): Promise<Blob> {
   const bitmap = await createImageBitmap(image);
-  const scale = Math.min(1, 1800 / Math.max(bitmap.width, bitmap.height));
+  const scale = Math.min(4, 1800 / Math.max(bitmap.width, bitmap.height));
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(bitmap.width * scale);
   canvas.height = Math.round(bitmap.height * scale);
   const context = canvas.getContext('2d')!;
-  context.filter = 'grayscale(1) contrast(1.3)';
+  context.imageSmoothingQuality = 'high';
+  context.filter = 'grayscale(1)';
   context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   bitmap.close();
   return new Promise((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Could not read the image.'))), 'image/png'));

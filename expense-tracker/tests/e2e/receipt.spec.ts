@@ -1,10 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 
 // A plain shop receipt, photographed: rendered in a page and screenshotted.
-async function receiptPhoto(page: Page): Promise<Buffer> {
+async function receiptPhoto(page: Page, font = "'DejaVu Sans Mono', monospace"): Promise<Buffer> {
   const shot = await page.context().newPage();
   await shot.setViewportSize({ width: 420, height: 560 });
-  await shot.setContent(`<body style="margin:0;background:#fff;font:22px/1.5 'DejaVu Sans Mono',monospace;padding:28px;color:#111">
+  await shot.setContent(`<body style="margin:0;background:#fff;font:22px/1.5 ${font};padding:28px;color:#111">
     <div style="font-weight:bold;font-size:26px">CAFE MOCHA</div>
     <div>Indiranagar, Bengaluru</div>
     <div>Date: 22/10/2026</div>
@@ -60,3 +60,16 @@ test('a receipt shared to the installed app opens as a new expense', async ({ pa
   await expect(sheet.getByLabel('Amount')).toHaveValue('294');
   expect(new URL(page.url()).search).toBe('');
 });
+
+// Print on real receipts varies; the reading should hold across typefaces.
+for (const font of ['monospace', 'sans-serif', 'serif']) {
+  test(`reads the total in ${font} print`, async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.goto('./');
+    await page.getByRole('button', { name: 'Add transaction' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Add expense' });
+    await sheet.getByLabel('Receipt photo from gallery').setInputFiles({ name: 'r.png', mimeType: 'image/png', buffer: await receiptPhoto(page, font) });
+    await expect(sheet.getByRole('status')).toContainText('Filled in from the receipt', { timeout: 90_000 });
+    await expect(sheet.getByLabel('Amount')).toHaveValue('294');
+  });
+}
