@@ -1,0 +1,41 @@
+import { simd } from 'wasm-feature-detect';
+
+export type OcrProgress = (status: string, progress: number) => void;
+
+/** Shrinks a photo to at most 1800 px on its long side, in grey: enough for receipt text and much faster. */
+async function prepare(image: Blob): Promise<Blob> {
+  const bitmap = await createImageBitmap(image);
+  const scale = Math.min(1, 1800 / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  const context = canvas.getContext('2d')!;
+  context.filter = 'grayscale(1) contrast(1.3)';
+  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  return new Promise((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Could not read the image.'))), 'image/png'));
+}
+
+/**
+ * Reads the text in a photo, on the device: the engine and English model ship with the app
+ * (in ocr/), so no image leaves the phone and no connection is needed.
+ */
+export async function readText(image: Blob, onProgress?: OcrProgress): Promise<string> {
+  const { createWorker } = await import('tesseract.js');
+  const base = new URL('./ocr/', document.baseURI).href;
+  const core = (await simd()) ? 'tesseract-core-simd-lstm.wasm.js' : 'tesseract-core-lstm.wasm.js';
+  const worker = await createWorker('eng', 1, {
+    workerPath: `${base}worker.min.js`,
+    corePath: `${base}${core}`,
+    langPath: base,
+    gzip: true,
+    workerBlobURL: false,
+    logger: (m: { status: string; progress: number }) => onProgress?.(m.status, m.progress),
+  });
+  try {
+    const { data } = await worker.recognize(await prepare(image));
+    return data.text;
+  } finally {
+    await worker.terminate();
+  }
+}

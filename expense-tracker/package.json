@@ -5,7 +5,9 @@
   "type": "module",
   "description": "Offline-first expense tracker that installs on your phone as an app (PWA) or as an Android APK.",
   "scripts": {
+    "predev": "node scripts/copy-ocr.mjs",
     "dev": "vite",
+    "prebuild": "node scripts/copy-ocr.mjs",
     "build": "vite build",
     "build:demo": "vite build --mode demo && node scripts/build-demo-page.mjs",
     "preview": "vite preview",
@@ -25,8 +27,11 @@
     "@capacitor/core": "^8.5.3",
     "@capacitor/filesystem": "^8.1.5",
     "@capacitor/share": "^8.0.3",
+    "@tesseract.js-data/eng": "^1.0.0",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "tesseract.js": "^7.0.0",
+    "wasm-feature-detect": "^1.8.0"
   },
   "devDependencies": {
     "@capacitor/cli": "^8.5.3",

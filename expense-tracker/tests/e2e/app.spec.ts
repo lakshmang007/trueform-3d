@@ -12,6 +12,8 @@ async function addTransaction(page: Page, { amount, category, note, income }: { 
 }
 
 test.beforeEach(async ({ page }) => {
+  // Mid-month, so "yesterday" and the sample's months don't fall across a month boundary.
+  await page.clock.install({ time: new Date('2026-10-23T10:00:00+05:30') });
   await page.goto('./');
 });
 
@@ -308,6 +310,7 @@ test('notes who has to give money back and who you have to pay', async ({ page }
   await sheet.getByLabel('Who has to give you money?').fill('Rahul');
   await sheet.getByLabel('How much').fill('500');
   await sheet.getByLabel('What for?').fill('Concert ticket');
+  await sheet.getByRole('checkbox', { name: /I handed them this money just now/ }).check();
   await sheet.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('status')).toContainText('Noted: Rahul has to give you ₹500');
 
@@ -316,7 +319,8 @@ test('notes who has to give money back and who you have to pay', async ({ page }
   sheet = page.getByRole('dialog', { name: 'Money to give' });
   await sheet.getByLabel('Who do you have to give money to?').fill('Priya');
   await sheet.getByLabel('How much').fill('300');
-  await sheet.getByRole('checkbox', { name: /I got this money in hand/ }).uncheck();
+  // Only a note: unticked by default, so money you have doesn't change.
+  await expect(sheet.getByRole('checkbox', { name: /They handed me this money just now/ })).not.toBeChecked();
   await sheet.getByRole('button', { name: 'Save' }).click();
 
   const owed = page.getByRole('region', { name: 'Money owed' });

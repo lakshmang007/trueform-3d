@@ -62,7 +62,8 @@ export function DebtSheet({
   const [amountText, setAmountText] = useState(existing ? amountToInput(existing.amount) : '');
   const [note, setNote] = useState(existing?.note ?? '');
   const [date, setDate] = useState(existing?.date ?? todayISO());
-  const [cash, setCash] = useState(existing?.cash ?? true);
+  // Most notes are only reminders, so a new one leaves "money you have" alone unless asked.
+  const [cash, setCash] = useState(existing?.cash ?? false);
   const [error, setError] = useState<string | null>(null);
   const known = peopleSummary(store.data.debts).slice(0, 8).map((p) => p.name);
 
@@ -90,7 +91,8 @@ export function DebtSheet({
       notify('Changes saved');
     } else {
       store.addDebt(input);
-      notify(kind === 'lent' ? `Noted: ${name} has to give you ${formatMoney(amount, currency)}` : `Noted: you have to give ${name} ${formatMoney(amount, currency)}`);
+      const owed = kind === 'lent' ? `Noted: ${name} has to give you ${formatMoney(amount, currency)}` : `Noted: you have to give ${name} ${formatMoney(amount, currency)}`;
+      notify(cash ? `${owed}. Money you have ${kind === 'lent' ? 'went down' : 'went up'} by ${formatMoney(amount, currency)}.` : owed);
     }
     onClose();
   };
@@ -180,8 +182,11 @@ export function DebtSheet({
         <label className="check-field">
           <input type="checkbox" checked={cash} onChange={(event) => setCash(event.target.checked)} />
           <span>
-            {kind === 'lent' ? 'I gave this money from my own money' : 'I got this money in hand'}
-            <small>{kind === 'lent' ? 'Takes it off Money you have.' : 'Adds it to Money you have.'} Leave unticked if no money changed hands, like when a friend paid your share.</small>
+            {kind === 'lent' ? 'I handed them this money just now' : 'They handed me this money just now'}
+            <small>
+              {kind === 'lent' ? 'Takes it off Money you have.' : 'Adds it to Money you have.'} Leave it unticked to only note who owes
+              whom, like when a friend paid your share or you lent money before you started using the app.
+            </small>
           </span>
         </label>
 
@@ -295,7 +300,7 @@ export function PersonSheet({
           return (
             <li key={debt.id} className={`debt ${left === 0 ? 'settled' : ''}`}>
               <button type="button" className="debt-main" onClick={() => onEdit(debt)}>
-                <span className="debt-title">{debt.note || (debt.kind === 'lent' ? 'They owe me' : 'I owe them')}</span>
+                <span className="debt-title">{debt.note || (debt.kind === 'lent' ? `Lent to ${debt.person}` : `Borrowed from ${debt.person}`)}</span>
                 <span className="debt-sub">
                   {dayLabel(debt.date)} · {debt.kind === 'lent' ? 'They owe' : 'You owe'} {formatMoney(debt.amount, currency)}
                   {paid > 0 && left > 0 && ` · ${formatMoney(paid, currency)} paid back`}

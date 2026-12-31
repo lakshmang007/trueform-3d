@@ -10,6 +10,8 @@ export default defineConfig({
     baseURL: `http://127.0.0.1:${PORT}/`,
     timezoneId: 'Asia/Kolkata',
     locale: 'en-IN',
+    // Point at a locally installed Chromium when it isn't the build this Playwright version expects.
+    ...(process.env.PW_CHROMIUM ? { launchOptions: { executablePath: process.env.PW_CHROMIUM } } : {}),
   },
   webServer: {
     // The production build, so the service worker and manifest are the real ones.

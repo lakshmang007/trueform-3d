@@ -28,7 +28,8 @@ function serviceWorker(): Plugin {
       const publicFiles = config.publicDir
         ? listFiles(config.publicDir).map((file) => relative(config.publicDir, file).split('\\').join('/'))
         : [];
-      const files = ['./', ...[...built, ...publicFiles].filter((file) => file !== 'index.html').sort()];
+      // The receipt reader's engine (about 10 MB) is cached the first time it is used, not up front.
+      const files = ['./', ...[...built, ...publicFiles].filter((file) => file !== 'index.html' && !file.startsWith('ocr/')).sort()];
       const version = createHash('sha256').update(files.join('\n')).digest('hex').slice(0, 12);
       this.emitFile({
         type: 'asset',
@@ -50,10 +51,33 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const request = event.request;
+  // A receipt shared to the installed app from another app (Web Share Target): keep the image for
+  // the page to pick up, then open the app.
+  if (request.method === 'POST' && new URL(request.url).pathname.endsWith('/share-receipt')) {
+    event.respondWith((async () => {
+      const form = await request.formData();
+      const file = form.get('receipt');
+      if (file && typeof file !== 'string') {
+        const cache = await caches.open('shared-receipt');
+        await cache.put(new URL('./shared-receipt', self.location).href, new Response(file, { headers: { 'content-type': file.type || 'image/jpeg' } }));
+      }
+      return Response.redirect(new URL('./?receipt=shared', self.location).href, 303);
+    })());
+    return;
+  }
   if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
   if (request.mode === 'navigate') {
     // Fresh page when online, the cached app shell when not.
     event.respondWith(fetch(request).catch(() => caches.match('./', { cacheName: CACHE })));
+    return;
+  }
+  if (new URL(request.url).pathname.includes('/ocr/')) {
+    event.respondWith(
+      caches.match(request).then((hit) => hit || fetch(request).then((response) => {
+        if (response.ok) { const copy = response.clone(); caches.open('receipt-reader-1').then((cache) => cache.put(request, copy)); }
+        return response;
+      })),
+    );
     return;
   }
   event.respondWith(caches.match(request, { ignoreSearch: true }).then((hit) => hit || fetch(request)));

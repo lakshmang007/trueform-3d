@@ -11,6 +11,7 @@ import { Icon, type IconName } from './components/Icon';
 import { TransactionSheet } from './components/TransactionSheet';
 import { currentMonth, daysInMonth, monthOf, todayISO } from './lib/dates';
 import { isNative } from './lib/install';
+import { onSharedReceipt, takeSharedReceipt } from './lib/sharedReceipt';
 import { useNav, type Tab } from './nav';
 import { Home } from './screens/Home';
 import { People } from './screens/People';
@@ -73,6 +74,7 @@ export function App() {
   const [month, setMonthState] = useState(currentMonth);
   const [day, setDayState] = useState(todayISO);
   const [trackerView, setTrackerView] = useState<TrackerView>('day');
+  const [receipt, setReceipt] = useState<Blob | undefined>();
   const [filter, setFilter] = useState<ListFilter>({ query: '', type: 'all', categoryId: null, allTime: false });
   const { theme } = store.data.settings;
 
@@ -106,6 +108,22 @@ export function App() {
   }, [store.saved, notify]);
 
   const addTransaction = useCallback((type?: TxType) => open({ kind: 'transaction', type }), [open]);
+
+  // A receipt photo shared from another app opens a new expense that reads it.
+  useEffect(() => {
+    const pickUp = async () => {
+      const image = await takeSharedReceipt();
+      if (!image) return;
+      setReceipt(image);
+      open({ kind: 'transaction', type: 'expense' });
+    };
+    void pickUp();
+    return onSharedReceipt(() => void pickUp());
+  }, [open]);
+
+  useEffect(() => {
+    if (overlay?.kind !== 'transaction') setReceipt(undefined);
+  }, [overlay]);
 
   const setDay = useCallback((next: string) => {
     setDayState(next);
@@ -189,6 +207,7 @@ export function App() {
           id={overlay.id}
           initialType={overlay.type}
           defaultDate={defaultDate}
+          receipt={overlay.id ? undefined : receipt}
           onClose={close}
         />
       )}
