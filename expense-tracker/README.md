@@ -13,6 +13,8 @@ Track what you spend and earn, from your phone. It works offline, has no account
   <img src="docs/dark-home.png" width="200" alt="Home in dark mode">
 </p>
 
+What changed in each version: [CHANGELOG.md](CHANGELOG.md). Current version: **1.3.0**.
+
 ## Get it on your phone
 
 ### Android: install the APK
